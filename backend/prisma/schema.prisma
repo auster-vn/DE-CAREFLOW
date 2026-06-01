@@ -1,0 +1,69 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Patient {
+  id           String   @id @default(uuid())
+  name         String
+  phone        String
+  dob          String   // YYYY-MM-DD
+  gender       String   // MALE, FEMALE, OTHER
+  priorityType String   // REGULAR, ELDERLY, PREGNANT, CHILD, EMERGENCY
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  queues       Queue[]
+}
+
+model Department {
+  id        String   @id @default(uuid())
+  name      String
+  code      String   @unique // CARD, ENT, PED, etc.
+  location  String   // e.g. Phòng 102
+  createdAt DateTime @default(now())
+  doctors   Doctor[]
+  queues    Queue[]
+}
+
+model Doctor {
+  id           String     @id @default(uuid())
+  name         String
+  specialty    String
+  status       String     @default("ACTIVE") // ACTIVE, INACTIVE, ON_BREAK
+  departmentId String
+  department   Department @relation(fields: [departmentId], references: [id])
+  queues       Queue[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model Queue {
+  id            String       @id @default(uuid())
+  ticketNumber  String       @unique // e.g. C102
+  patientId     String
+  patient       Patient      @relation(fields: [patientId], references: [id])
+  departmentId  String
+  department    Department   @relation(fields: [departmentId], references: [id])
+  doctorId      String?
+  doctor        Doctor?      @relation(fields: [doctorId], references: [id])
+  status        String       @default("PENDING_PAYMENT") // PENDING_PAYMENT, READY, CALLING, IN_PROGRESS, SKIPPED, COMPLETED
+  priorityScore Float        @default(100.0)
+  createdAt     DateTime     @default(now())
+  activatedAt   DateTime?
+  calledAt      DateTime?
+  completedAt   DateTime?
+  events        QueueEvent[]
+}
+
+model QueueEvent {
+  id        String   @id @default(uuid())
+  queueId   String
+  queue     Queue    @relation(fields: [queueId], references: [id], onDelete: Cascade)
+  eventType String   // REGISTERED, PAID, READY, CALLED, IN_PROGRESS, SKIPPED, COMPLETED
+  payload   String   // JSON stringified payload
+  createdAt DateTime @default(now())
+}
